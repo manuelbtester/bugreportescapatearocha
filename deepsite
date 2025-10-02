@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BugVista - Bug Visualization Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/feather-icons"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.globe.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .globe-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.3;
+        }
+        .bug-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        .severity-high {
+            border-left: 4px solid #EF4444;
+        }
+        .severity-medium {
+            border-left: 4px solid #F59E0B;
+        }
+        .severity-low {
+            border-left: 4px solid #10B981;
+        }
+        .bug-details {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        .bug-details.open {
+            max-height: 1000px;
+            transition: max-height 0.5s ease-in;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+    <div id="globe" class="globe-bg"></div>
+
+    <header class="bg-white shadow-sm">
+        <div class="container mx-auto px-4 py-6 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i data-feather="bug" class="text-red-500"></i>
+                <h1 class="text-2xl font-bold text-gray-800">BugVista</h1>
+            </div>
+            <div class="flex items-center space-x-4">
+                <button class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition">
+                    <i data-feather="plus" class="mr-2"></i> New Report
+                </button>
+                <button class="p-2 rounded-full hover:bg-gray-100">
+                    <i data-feather="settings"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h3 class="text-gray-500 text-sm font-medium">Total Bugs</h3>
+                        <p class="text-3xl font-bold mt-2">39</p>
+                    </div>
+                    <div class="p-3 bg-red-100 rounded-lg">
+                        <i data-feather="alert-triangle" class="text-red-500"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h3 class="text-gray-500 text-sm font-medium">High Severity</h3>
+                        <p class="text-3xl font-bold mt-2">12</p>
+                    </div>
+                    <div class="p-3 bg-orange-100 rounded-lg">
+                        <i data-feather="alert-octagon" class="text-orange-500"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h3 class="text-gray-500 text-sm font-medium">Functional</h3>
+                        <p class="text-3xl font-bold mt-2">25</p>
+                    </div>
+                    <div class="p-3 bg-blue-100 rounded-lg">
+                        <i data-feather="code" class="text-blue-500"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h3 class="text-gray-500 text-sm font-medium">Mobile</h3>
+                        <p class="text-3xl font-bold mt-2">28</p>
+                    </div>
+                    <div class="p-3 bg-green-100 rounded-lg">
+                        <i data-feather="smartphone" class="text-green-500"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-lg shadow overflow-hidden">
+                <div class="p-6 border-b">
+                    <h2 class="text-xl font-semibold">Bug Distribution</h2>
+                </div>
+                <div class="p-6">
+                    <canvas id="bugChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow overflow-hidden">
+                <div class="p-6 border-b">
+                    <h2 class="text-xl font-semibold">By Environment</h2>
+                </div>
+                <div class="p-6">
+                    <canvas id="envChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-8 bg-white rounded-lg shadow overflow-hidden">
+            <div class="p-6 border-b flex justify-between items-center">
+                <h2 class="text-xl font-semibold">All Bug Reports</h2>
+                <div class="flex space-x-2">
+                    <button class="px-3 py-1 text-sm bg-gray-100 rounded hover:bg-gray-200">All</button>
+                    <button class="px-3 py-1 text-sm bg-red-100 text-red-600 rounded hover:bg-red-200">High</button>
+                    <button class="px-3 py-1 text-sm bg-orange-100 text-orange-600 rounded hover:bg-orange-200">Medium</button>
+                    <button class="px-3 py-1 text-sm bg-green-100 text-green-600 rounded hover:bg-green-200">Low</button>
+                </div>
+            </div>
+            <div class="divide-y">
+                <!-- Sample bug cards (would be dynamically generated in a real app) -->
+                <div class="p-6 bug-card severity-high transition duration-300 ease-in-out">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2 py-1 text-xs bg-red-100 text-red-600 rounded">ER-001</span>
+                                <span class="text-sm text-gray-500">Functional</span>
+                            </div>
+                            <h3 class="text-lg font-medium mt-2">Double interaction required in 'View Package' button</h3>
+                            <p class="text-gray-600 mt-1">iPhone 12 mini - iOS 17.6.1 - Safari</p>
+                        </div>
+                        <button class="text-gray-400 hover:text-gray-600 toggle-details">
+                            <i data-feather="chevron-down"></i>
+                        </button>
+                    </div>
+                    <div class="bug-details mt-4">
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h4 class="font-medium text-gray-700">Description</h4>
+                            <p class="mt-2 text-gray-600">On the homepage, when clicking the 'View Package' button, it doesn't open on the first attempt. Expected behavior: The button should open the package on first click without prior interaction.</p>
+                            
+                            <h4 class="font-medium text-gray-700 mt-4">Steps to Reproduce</h4>
+                            <ol class="list-decimal list-inside mt-2 text-gray-600 pl-2 space-y-1">
+                                <li>Open https://www.escapatearocha.uy</li>
+                                <li>Click on "Ver paquetes" in the top banner</li>
+                            </ol>
+                            
+                            <div class="mt-4 flex flex-wrap gap-2">
+                                <span class="px-2 py-1 text-xs bg-red-100 text-red-600 rounded">High Severity</span>
+                                <span class="px-2 py-1 text-xs bg-blue-100 text-blue-600 rounded">Functional</span>
+                                <span class="px-2 py-1 text-xs bg-purple-100 text-purple-600 rounded">iPhone 12 mini</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-6 bug-card severity-medium transition duration-300 ease-in-out">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2 py-1 text-xs bg-orange-100 text-orange-600 rounded">ER-002</span>
+                                <span class="text-sm text-gray-500">Functional</span>
+                            </div>
+                            <h3 class="text-lg font-medium mt-2">Incorrect redirection in 'Terms and Conditions' link</h3>
+                            <p class="text-gray-600 mt-1">Multiple devices</p>
+                        </div>
+                        <button class="text-gray-400 hover:text-gray-600 toggle-details">
+                            <i data-feather="chevron-down"></i>
+                        </button>
+                    </div>
+                    <div class="bug-details mt-4">
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h4 class="font-medium text-gray-700">Description</h4>
+                            <p class="mt-2 text-gray-600">When selecting the 'Terms and Conditions' link in the footer, the system redirects to the 'Contact' page instead of the correct document.</p>
+                            
+                            <h4 class="font-medium text-gray-700 mt-4">Steps to Reproduce</h4>
+                            <ol class="list-decimal list-inside mt-2 text-gray-600 pl-2 space-y-1">
+                                <li>Open https://www.escapatearocha.uy</li>
+                                <li>Scroll to the bottom of the page</li>
+                                <li>Click on "Terminos y Contratos" link</li>
+                            </ol>
+                            
+                            <div class="mt-4 flex flex-wrap gap-2">
+                                <span class="px-2 py-1 text-xs bg-orange-100 text-orange-600 rounded">Medium Severity</span>
+                                <span class="px-2 py-1 text-xs bg-blue-100 text-blue-600 rounded">Functional</span>
+                                <span class="px-2 py-1 text-xs bg-purple-100 text-purple-600 rounded">Multiple Devices</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-6 bug-card severity-high transition duration-300 ease-in-out">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2 py-1 text-xs bg-red-100 text-red-600 rounded">ER-007</span>
+                                <span class="text-sm text-gray-500">Functional</span>
+                            </div>
+                            <h3 class="text-lg font-medium mt-2">Share button inoperative after selecting accommodation</h3>
+                            <p class="text-gray-600 mt-1">iPhone 12 mini - iOS 17.6.1 - Safari</p>
+                        </div>
+                        <button class="text-gray-400 hover:text-gray-600 toggle-details">
+                            <i data-feather="chevron-down"></i>
+                        </button>
+                    </div>
+                    <div class="bug-details mt-4">
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h4 class="font-medium text-gray-700">Description</h4>
+                            <p class="mt-2 text-gray-600">In a package, when selecting an accommodation, the share button stops responding. This blocks the interface.</p>
+                            
+                            <h4 class="font-medium text-gray-700 mt-4">Steps to Reproduce</h4>
+                            <ol class="list-decimal list-inside mt-2 text-gray-600 pl-2 space-y-1">
+                                <li>Open https://www.escapatearocha.uy</li>
+                                <li>Scroll down to view a package</li>
+                                <li>Click on the package</li>
+                                <li>Scroll to "Alojamiento seleccionado para este paquete"</li>
+                                <li>Click on the share button</li>
+                            </ol>
+                            
+                            <div class="mt-4 flex flex-wrap gap-2">
+                                <span class="px-2 py-1 text-xs bg-red-100 text-red-600 rounded">High Severity</span>
+                                <span class="px-2 py-1 text-xs bg-blue-100 text-blue-600 rounded">Functional</span>
+                                <span class="px-2 py-1 text-xs bg-purple-100 text-purple-600 rounded">iPhone 12 mini</span>
+                                <span class="px-2 py-1 text-xs bg-yellow-100 text-yellow-600 rounded">Blocking</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Initialize Vanta.js globe
+        VANTA.GLOBE({
+            el: "#globe",
+            mouseControls: true,
+            touchControls: true,
+            gyroControls: false,
+            minHeight: 200.00,
+            minWidth: 200.00,
+            scale: 1.00,
+            scaleMobile: 1.00,
+            color: "#6366f1",
+            backgroundColor: "#f9fafb",
+            size: 0.8
+        });
+
+        // Initialize charts
+        const bugCtx = document.getElementById('bugChart').getContext('2d');
+        const bugChart = new Chart(bugCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Functional', 'Visual', 'Usability', 'Content'],
+                datasets: [{
+                    data: [25, 7, 5, 2],
+                    backgroundColor: [
+                        '#3B82F6',
+                        '#6366F1',
+                        '#10B981',
+                        '#F59E0B'
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                    }
+                }
+            }
+        });
+
+        const envCtx = document.getElementById('envChart').getContext('2d');
+        const envChart = new Chart(envCtx, {
+            type: 'bar',
+            data: {
+                labels: ['iPhone', 'Android', 'Windows'],
+                datasets: [{
+                    label: 'Bug Count',
+                    data: [28, 8, 3],
+                    backgroundColor: [
+                        '#6366F1',
+                        '#10B981',
+                        '#3B82F6'
+                    ],
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+
+        // Toggle bug details
+        document.querySelectorAll('.toggle-details').forEach(button => {
+            button.addEventListener('click', () => {
+                const details = button.closest('.bug-card').querySelector('.bug-details');
+                details.classList.toggle('open');
+                const icon = button.querySelector('i');
+                if (details.classList.contains('open')) {
+                    feather.icons['chevron-up'].replace(icon);
+                } else {
+                    feather.icons['chevron-down'].replace(icon);
+                }
+            });
+        });
+
+        // Initialize feather icons
+        feather.replace();
+    </script>
+</body>
+</html>
